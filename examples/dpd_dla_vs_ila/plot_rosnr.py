@@ -1,7 +1,7 @@
 """ROSNR vs baud for no DPD / ILA / DLA, from the raw-feedback simulation (7 taps).
 
 Assumptions (edit below):
-  64QAM, FEC threshold BER 2e-2 -> required SNR 18.43 dB
+  64QAM (Gray, nearest-neighbour BER), FEC threshold BER_TH -> required SNR solved below
   other transceiver impairments: fixed 20.3 dB (DLA total implementation SNR ~ 20 dB)
   SNR_ASE = OSNR(0.1 nm) * 12.5 GHz / baud
 """
@@ -15,8 +15,25 @@ from matplotlib import font_manager
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-SNR_REQ = 18.43
+from math import erfc, sqrt
+BER_TH = 2.8e-2
 OTHER = 20.3
+
+
+def ber_64qam(snr_db):
+    s_ = 10 ** (snr_db / 10)
+    return 4 / 6 * (1 - 1 / 8) * 0.5 * erfc(sqrt(3 * s_ / 63) / sqrt(2))
+
+
+def required_snr(ber):
+    lo, hi = 5.0, 35.0
+    for _ in range(80):
+        m = (lo + hi) / 2
+        lo, hi = (m, hi) if ber_64qam(m) > ber else (lo, m)
+    return m
+
+
+SNR_REQ = round(required_snr(BER_TH), 2)
 
 # DPD-limited SNR from `python run_raw_feedback.py 0.5 0.5 85 16`, GMP linear terms free, 7 taps
 BAUD = np.array([140, 145, 150, 155])
@@ -65,7 +82,7 @@ ax[0].set_xlabel("波特率 (GBd)", **kw); ax[0].set_ylabel("ROSNR (dB, 0.1 nm)"
 ax[0].set_title("ROSNR：不补偿 / ILA / DLA（7 tap）", **kw)
 ax[0].set_xlim(138, 158)
 ax[0].set_ylim(min(R["DLA"].min(), R["ILA"].min()) - 0.4, R["none"].max() + 0.4)
-ax[0].legend(prop=fp, frameon=False, loc="center left")
+ax[0].legend(prop=fp, frameon=False, loc="upper left")
 
 d = R["ILA"] - R["DLA"]
 ax[1].bar(BAUD, d, width=3, color=C["ILA"])
@@ -73,15 +90,19 @@ for b, v in zip(BAUD, d):
     ax[1].annotate(f"{v:.2f} dB", (b, v), xytext=(0, 4), textcoords="offset points", ha="center", fontsize=10)
 ax[1].set_xlabel("波特率 (GBd)", **kw); ax[1].set_ylabel("ROSNR 差 ILA - DLA (dB)", **kw)
 ax[1].set_title("ILA 相对 DLA 的 ROSNR 代价", **kw)
+MEASURED_155 = 0.5                      # hardware ROSNR gap at 155 GBd
+ax[1].axhline(MEASURED_155, color="#52514e", ls="--", lw=1.2)
+ax[1].annotate(f"实测 {MEASURED_155} dB @155 GBd", (BAUD[0] - 1.5, MEASURED_155), xytext=(0, 5),
+               textcoords="offset points", fontsize=10, color="#52514e", **kw)
 ax[1].set_ylim(0, max(0.6, d.max() * 1.3))
 
-fig.text(0.01, 0.005, f"假设：64QAM，BER 门限 2e-2（需 SNR {SNR_REQ} dB）；其它收发损伤固定 {OTHER} dB；"
+fig.text(0.01, 0.005, f"假设：64QAM，BER 门限 {BER_TH:g}（需 SNR {SNR_REQ} dB）；其它收发损伤固定 {OTHER} dB；"
          "OSNR 按 12.5 GHz 参考带宽；DPD 极限 SNR 取 run_raw_feedback.py 的仿真结果（ILA 用未补偿 S21 的反馈 y）。",
          fontsize=8.5, color="#52514e", **kw)
 fig.tight_layout(rect=(0, 0.04, 1, 1))
 out = os.path.join(REPO, "docs", "figures", "dpd_rosnr_vs_baud.png")
 fig.savefig(out, dpi=150, facecolor=fig.get_facecolor())
-print("saved", out)
+print("saved", out, f"(BER {BER_TH:g} -> required SNR {SNR_REQ} dB)")
 for k in ("none", "ILA", "DLA"):
     print(k, " ".join(f"{v:.2f}" for v in R[k]))
 print("ILA-DLA", " ".join(f"{v:.2f}" for v in d))
