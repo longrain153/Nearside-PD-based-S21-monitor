@@ -182,3 +182,35 @@ GMP linear  baud taps   none    ILA    DLA    gap
       free  155G   21   27.9   30.6   32.0   +1.4
 ```
 Reproduces: equal at 140 GBd, gap opening gradually to ~1 dB DPD-limited SNR at 155 GBd, DLA flat in taps. Does not reproduce: ILA improving with taps (simulated ILA gets slightly worse). With the feedback equalized by S21^-1 (run_preeq_before.py) the gap is ~0.1 dB everywhere.
+
+## Fit to the measured 0.5 dB ROSNR gap (64QAM, BER 2.8e-2)
+
+`python fit_rosnr.py`:
+```
+64QAM BER 0.028 -> SNR_req 17.65 dB, other impairments 20.3 dB
+ phi0   n   rms | phase@73.5 @81.4 GHz | DPD gap 140   155 | ROSNR gap 140   155
+  1.0  16  0.30 |      0.098     0.500 |       +0.27 +3.29 |         +0.02 +0.39
+  1.0  16  0.35 |      0.098     0.500 |       +0.40 +2.13 |         +0.08 +0.49
+  1.0  24  0.30 |      0.031     0.354 |       +0.14 +0.68 |         +0.01 +0.06
+  1.0  24  0.35 |      0.031     0.354 |       +0.35 +0.63 |         +0.07 +0.11
+  2.0  16  0.30 |      0.195     1.001 |       +0.69 +9.02 |         +0.06 +2.23
+  2.0  16  0.35 |      0.195     1.001 |       +0.59 +7.24 |         +0.12 +3.18
+  2.0  24  0.30 |      0.061     0.708 |       +0.15 +3.08 |         +0.01 +0.28
+  2.0  24  0.35 |      0.061     0.708 |       +0.35 +2.49 |         +0.07 +0.45
+  3.0  16  0.30 |      0.293     1.501 |       +1.35 +13.50 |         +0.14  +nan
+  3.0  16  0.35 |      0.293     1.501 |       +0.94 +11.69 |         +0.20  +nan
+  3.0  24  0.30 |      0.092     1.062 |       +0.16 +5.46 |         +0.01 +0.66
+  3.0  24  0.35 |      0.092     1.062 |       +0.35 +4.26 |         +0.07 +0.96
+```
+`python fit_sweep.py 2.5 24 0.3`:
+```
+phi0=2.5 n=24 fref=85G rms=0.3
+ baud taps   none    ILA    DLA | ROSNR none/ILA/DLA  gap
+ 140G    7  27.87  31.82  31.97 | 32.55/31.92/31.91  +0.01
+ 145G    7  27.87  31.87  32.11 | 32.71/32.07/32.05  +0.02
+ 150G    7  27.87  31.82  32.70 | 32.85/32.22/32.15  +0.07
+ 155G    7  27.85  29.31  33.78 | 33.00/32.69/32.22  +0.46
+ 155G   11  27.85  27.78  33.78 | 33.00/33.02/32.22  +0.80
+ 155G   21  27.85  28.72  33.77 | 33.00/32.80/32.22  +0.58
+```
+Fit needs ~0.1 rad of un-equalized S21 phase in the ILA feedback at 73.5 GHz and ~0.9 rad at 81.4 GHz. Baud trend matches; tap trend still does not (simulated ILA gets worse with taps).
