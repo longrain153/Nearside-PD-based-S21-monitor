@@ -144,3 +144,41 @@ Extra compression beta=0.05 x (1 + 2.0*(f/80G)^4): nonlinearity grows with frequ
  140G    5     31.7   27.4   30.9   31.1   +0.3
 ```
 DPD stays near 31 dB for both methods and all tap counts: the same level as the memoryless plant at 1.125 sps (31.9 dB), i.e. the DPD's own in-grid aliasing ceiling dominates. Not reproduced.
+
+## ILA on raw, delay-aligned feedback (no S21 equalization), as in hardware
+
+`python run_raw_feedback.py 1.0 0.5` (0.5 rad of S21 phase left at the 140 GBd band edge):
+```
+raw ILA feedback, pre-EQ before DPD, DPD at 1.125 x baud, S21 phase -1.0*(f/80G)^8 (50% before the NL)
+GMP linear  baud taps   none    ILA    DLA    gap
+     fixed  140G    7   27.8   23.1   32.2   +9.1
+     fixed  145G    7   27.8   20.9   32.4  +11.5
+     fixed  150G    7   27.8   18.7   32.8  +14.0
+     fixed  155G    7   27.7   16.5   33.2  +16.7
+      free  140G    7   27.8   23.1   32.3   +9.2
+      free  145G    7   27.8   20.9   32.5  +11.6
+      free  150G    7   27.8   18.7   32.9  +14.2
+      free  155G    7   27.7   16.5   33.6  +17.1
+     fixed  155G   11   27.7   15.4   33.2  +17.8
+     fixed  155G   21   27.7   15.6   33.2  +17.6
+      free  155G   11   27.7   15.4   33.6  +18.2
+      free  155G   21   27.7   15.6   33.5  +17.9
+```
+`python run_raw_feedback.py 0.5 0.5 85 16` (sharper corner: 0.05 rad at 73.5 GHz, 0.25 rad at 81.4 GHz):
+```
+raw ILA feedback, pre-EQ before DPD, DPD at 1.125 x baud, S21 phase -0.5*(f/85G)^16 (50% before the NL)
+GMP linear  baud taps   none    ILA    DLA    gap
+     fixed  140G    7   27.9   31.7   31.9   +0.2
+     fixed  145G    7   27.9   31.7   31.9   +0.2
+     fixed  150G    7   27.9   31.5   31.9   +0.4
+     fixed  155G    7   27.9   31.0   32.0   +1.0
+      free  140G    7   27.9   31.8   31.9   +0.2
+      free  145G    7   27.9   31.7   32.0   +0.2
+      free  150G    7   27.9   31.5   32.0   +0.4
+      free  155G    7   27.9   31.1   32.1   +1.0
+     fixed  155G   11   27.9   30.5   32.0   +1.5
+     fixed  155G   21   27.9   30.6   31.9   +1.4
+      free  155G   11   27.9   30.5   32.1   +1.6
+      free  155G   21   27.9   30.6   32.0   +1.4
+```
+Reproduces: equal at 140 GBd, gap opening gradually to ~1 dB DPD-limited SNR at 155 GBd, DLA flat in taps. Does not reproduce: ILA improving with taps (simulated ILA gets slightly worse). With the feedback equalized by S21^-1 (run_preeq_before.py) the gap is ~0.1 dB everywhere.
