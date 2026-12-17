@@ -64,3 +64,67 @@ band-edge phase + linear pre-EQ     155G   21   27.7   31.1   31.3   +0.3  19.67
 ```
 
 All plants cap near 32 dB, the same for ILA and DLA: at 1.125 sps the DPD's own nonlinear products alias inside its sampling grid. 7 vs 21 taps matters (3 dB at 155 GBd without pre-EQ) but ILA = DLA there, because that loss is linear-phase truncation, where both methods reach the same filter. No ILA deficit that grows with baud yet.
+
+## Hardware architecture: linear pre-EQ (S21 magnitude + phase) BEFORE the DPD, DPD at 1.125 x baud
+
+Band-edge phase 1 rad at 80 GHz, split before/after the nonlinearity (`python run_preeq_before.py`):
+```
+pre-EQ before DPD, DPD at 1.125 x baud, S21 phase -1.0*(f/80G)^8
+ phase before NL  baud taps   none    ILA    DLA    gap  20dB-floor ILA/DLA
+            100%  140G    7   30.5   35.4   35.4   +0.1  19.88/19.88
+            100%  145G    7   30.5   35.4   35.5   +0.1  19.88/19.88
+            100%  150G    7   30.5   35.6   35.7   +0.1  19.88/19.88
+            100%  155G    7   30.5   35.9   35.9   +0.1  19.89/19.89
+             50%  140G    7   30.5   35.6   35.7   +0.1  19.88/19.88
+             50%  145G    7   30.5   35.9   35.9   +0.1  19.89/19.89
+             50%  150G    7   30.5   36.3   36.3   +0.1  19.90/19.90
+             50%  155G    7   30.4   36.9   36.9   +0.1  19.91/19.91
+              0%  140G    7   30.4   35.7   35.7   +0.1  19.88/19.89
+              0%  145G    7   30.4   35.9   36.0   +0.1  19.89/19.89
+              0%  150G    7   30.2   36.4   36.4   +0.1  19.90/19.90
+              0%  155G    7   30.0   37.0   37.1   +0.1  19.91/19.92
+            100%  140G   21   30.5   35.3   35.4   +0.1  19.87/19.88
+            100%  155G   21   30.5   35.9   36.0   +0.1  19.89/19.89
+             50%  140G   21   30.5   35.5   35.6   +0.1  19.88/19.88
+             50%  155G   21   30.4   36.8   36.9   +0.1  19.91/19.91
+```
+Stronger phase, all before the NL (`python run_preeq_before.py 3 6`):
+```
+pre-EQ before DPD, DPD at 1.125 x baud, all band-edge phase before the NL
+ROSNR penalty assumes a 20 dB transceiver floor and 15 dB required SNR
+phi0 @80G  baud taps   none    ILA    DLA    gap  ROSNR penalty ILA/DLA (diff)
+    3.0rad  140G    7   30.5   36.3   36.4   +0.1  1.70/1.70 (+0.00)
+    3.0rad  145G    7   30.5   37.0   37.0   +0.1  1.69/1.69 (+0.00)
+    3.0rad  150G    7   30.5   37.2   37.3   +0.1  1.69/1.69 (+0.00)
+    3.0rad  155G    7   30.5   36.6   36.6   +0.1  1.70/1.69 (+0.00)
+    6.0rad  140G    7   30.5   36.9   37.0   +0.1  1.69/1.69 (+0.00)
+    6.0rad  145G    7   30.5   36.0   36.1   +0.1  1.70/1.70 (+0.00)
+    6.0rad  150G    7   30.5   36.3   36.4   +0.1  1.70/1.70 (+0.00)
+    6.0rad  155G    7   30.5   36.8   36.8   +0.1  1.69/1.69 (+0.00)
+    3.0rad  140G   21   30.5   36.4   36.6   +0.1  1.70/1.70 (+0.00)
+    3.0rad  155G   21   30.5   36.6   36.7   +0.1  1.69/1.69 (+0.00)
+    6.0rad  140G   21   30.5   37.0   37.1   +0.1  1.69/1.69 (+0.00)
+    6.0rad  155G   21   30.5   36.7   36.8   +0.1  1.69/1.69 (+0.00)
+```
+Stronger phase, all after the NL (`FRAC_PRE=0 python run_preeq_before.py 3 6`):
+```
+pre-EQ before DPD, DPD at 1.125 x baud, 0% of the band-edge phase before the NL
+ROSNR penalty assumes a 20 dB transceiver floor and 15 dB required SNR
+phi0 @80G  baud taps   none    ILA    DLA    gap  ROSNR penalty ILA/DLA (diff)
+    3.0rad  140G    7   29.7   38.1   38.1   +0.1  1.68/1.68 (+0.00)
+    3.0rad  145G    7   29.3   39.3   39.3   +0.1  1.67/1.67 (+0.00)
+    3.0rad  150G    7   28.7   40.0   40.1   +0.0  1.67/1.67 (+0.00)
+    3.0rad  155G    7   28.2   39.7   39.8   +0.0  1.67/1.67 (+0.00)
+    6.0rad  140G    7   28.4   40.0   40.0   +0.0  1.67/1.67 (+0.00)
+    6.0rad  145G    7   27.8   39.4   39.4   +0.0  1.67/1.67 (+0.00)
+    6.0rad  150G    7   27.2   40.0   40.1   +0.1  1.67/1.67 (+0.00)
+    6.0rad  155G    7   26.7   40.7   40.8   +0.1  1.67/1.67 (+0.00)
+    3.0rad  140G   21   29.7   38.0   38.1   +0.1  1.68/1.68 (+0.00)
+    3.0rad  155G   21   28.2   39.7   39.8   +0.1  1.67/1.67 (+0.00)
+    6.0rad  140G   21   28.4   39.9   40.0   +0.1  1.67/1.67 (+0.00)
+    6.0rad  155G   21   26.7   40.7   40.8   +0.1  1.67/1.67 (+0.00)
+```
+
+No ILA/DLA gap and no 7-vs-21-tap difference in this architecture: the pre-EQ removes the linear memory, and a phase that is steep only near the band edge leaves too little nonlinear memory to exhaust 7 taps. The measured 155 GBd gap therefore needs a nonlinear memory effect that the small-signal S21 does not show.
+
+`coef_pattern.py`: where ILA loses (200 GS/s cases), its centre-tap high-order terms are inflated 3-180x vs DLA. `ila_ridge.py`: ridge on the nonlinear terms does not recover the gap, so it is a bias of the ILA objective, not fit variance.
