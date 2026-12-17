@@ -128,3 +128,19 @@ phi0 @80G  baud taps   none    ILA    DLA    gap  ROSNR penalty ILA/DLA (diff)
 No ILA/DLA gap and no 7-vs-21-tap difference in this architecture: the pre-EQ removes the linear memory, and a phase that is steep only near the band edge leaves too little nonlinear memory to exhaust 7 taps. The measured 155 GBd gap therefore needs a nonlinear memory effect that the small-signal S21 does not show.
 
 `coef_pattern.py`: where ILA loses (200 GS/s cases), its centre-tap high-order terms are inflated 3-180x vs DLA. `ila_ridge.py`: ridge on the nonlinear terms does not recover the gap, so it is a bias of the ILA objective, not fit variance.
+
+## Driver compression rising with frequency (`python run_tail.py 2 4 0.05`)
+```
+Extra compression beta=0.05 x (1 + 2.0*(f/80G)^4): nonlinearity grows with frequency; pre-EQ before DPD, DPD at 1.125 x baud
+ baud taps  span ps   none    ILA    DLA    gap
+ 140G    7     44.4   27.4   30.9   31.2   +0.3
+ 145G    7     42.9   27.3   30.8   31.2   +0.3
+ 150G    7     41.5   27.3   30.7   31.1   +0.4
+ 155G    7     40.1   27.3   30.7   31.1   +0.4
+ 155G    9     51.6   27.3   30.6   31.1   +0.5
+ 155G   11     63.1   27.3   30.6   31.1   +0.5
+ 155G   15     86.0   27.3   30.5   31.0   +0.5
+ 155G   21    120.4   27.3   30.4   31.0   +0.6
+ 140G    5     31.7   27.4   30.9   31.1   +0.3
+```
+DPD stays near 31 dB for both methods and all tap counts: the same level as the memoryless plant at 1.125 sps (31.9 dB), i.e. the DPD's own in-grid aliasing ceiling dominates. Not reproduced.

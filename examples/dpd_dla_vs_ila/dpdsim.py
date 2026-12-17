@@ -205,3 +205,49 @@ class PhasePlant(Plant):
 def steep_phase(f, phi0, fref=80e9, n=8):
     """Flat magnitude, phase -phi0*(f/fref)^n: negligible at low f, steep slope near the band edge."""
     return np.exp(-1j * phi0 * (np.abs(f) / fref) ** n)
+
+
+class TailPlant(PhasePlant):
+    """Driver with frequency-dependent compression: the 3rd-order compression term passes
+    through an exponential memory h(t) = exp(-t/tau)/tau (first-order low-pass), so the
+    nonlinearity has a decaying tail that the small-signal S21 cannot show.
+
+        d = vs*tanh(g*w/vs) - beta * LP_tau[(g*w)^3],   y = Hpost[ sin(pi/2 * d) ]
+    """
+
+    def __init__(self, N, beta=0.1, tau=8e-12, hc=None, **kw):
+        """hc: optional callable f -> response of the compression term (overrides the low-pass)."""
+        self.beta, self.tau = beta, tau
+        self._fa_tmp = np.fft.rfftfreq(N * U, 1 / (FS * U))
+        self.LP = hc(self._fa_tmp) if hc is not None else 1 / (1 + 2j * np.pi * self._fa_tmp * tau)
+        super().__init__(N, **kw)
+
+    def _lp(self, s):
+        return np.fft.irfft(np.fft.rfft(s, axis=-1) * self.LP, s.shape[-1], axis=-1)
+
+    def _d(self, w):
+        z = self.g * w
+        return self.vs * np.tanh(z / self.vs) - self.beta * self._lp(z ** 3)
+
+    def run(self, x, noise=True, rng=None):
+        y = self._out(np.sin(np.pi / 2 * self._d(self._w(x))))
+        if noise:
+            rng = rng or np.random.default_rng()
+            y = y + np.std(y) * 10 ** (-self.snr_db / 20) * rng.standard_normal(len(y))
+        return y
+
+    def jac_cols(self, x, V):
+        w = self._w(x)
+        z = self.g * w
+        c = np.cos(np.pi / 2 * self._d(w)) * np.pi / 2
+        t = np.tanh(z / self.vs)
+        dw = self._w(V.T)                                  # (P, Na)
+        dd = self.g * (1 - t ** 2)[None, :] * dw - self.beta * self._lp(3 * z[None, :] ** 2 * self.g * dw)
+        return self._out(c[None, :] * dd).T
+
+
+def rising(a, fr=80e9, n=4, fmax=None):
+    """Compression-term response 1 + a*(f/fr)^n (zero phase): nonlinearity grows with frequency.
+    Capped at fmax (default 1.5*fr) so it stays finite for the out-of-band products."""
+    fmax = 1.5 * fr if fmax is None else fmax
+    return lambda f: 1 + a * (np.minimum(np.abs(f), fmax) / fr) ** n
