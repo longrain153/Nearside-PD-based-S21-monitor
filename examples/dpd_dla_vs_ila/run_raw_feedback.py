@@ -25,6 +25,8 @@ FRAC = float(sys.argv[2]) if len(sys.argv) > 2 else 0.5
 FREF = float(sys.argv[3]) * 1e9 if len(sys.argv) > 3 else 80e9
 NEXP = float(sys.argv[4]) if len(sys.argv) > 4 else 8
 K, LAGS, KC = 5, (-1, 1), (2, 3)
+RX_EQ = bool(int(os.environ.get("RX_EQ", "0")))
+EQ_FB = bool(int(os.environ.get("EQ_FB", "0")))   # fix: equalize ILA feedback with S21^-1
 
 
 def linear_mask(M):
@@ -36,11 +38,13 @@ def lin(sig, H):
     return np.fft.irfft(np.fft.rfft(sig) * H, len(sig))
 
 
-def train_ila(P, v, c0, bas, rng, fix_lin, iters=8, mu=0.5):
+def train_ila(P, v, c0, bas, rng, fix_lin, iters=8, mu=0.5, Sinv=None):
     c = c0.copy(); Pv = bas(v); nl = ~linear_mask(len(c) // 9)
     for _ in range(iters):
         x = Pv @ c
         y = P.run(x, rng=rng) / P.G                  # raw feedback, delay already aligned
+        if Sinv is not None:
+            y = lin(y, Sinv)
         Phi = bas(y)
         if fix_lin:
             cp = c0.copy()
@@ -75,9 +79,12 @@ def run(args, rms=0.3, seed=1):
     v, vt = lin(u, Sinv), lin(ut, Sinv)
     bas = partial(D.gmp_basis, M=M)
     c0 = D.identity_coefs(M=M)
-    ci = train_ila(P, v, c0, bas, rng, fix_lin)
+    ci = train_ila(P, v, c0, bas, rng, fix_lin, Sinv=Sinv if EQ_FB else None)
     cd = train_dla(P, u, v, c0, bas, rng, fix_lin)
-    ev = lambda c: D.symbol_snr(P.run(bas(vt) @ c, noise=False), at, b * 1e9, s)
+    if RX_EQ:   # receiver adaptive linear equalizer (ROSNR is measured after RX DSP)
+        ev = lambda c: D.rx_eq_snr(P.run(bas(vt) @ c, noise=False), ut, at, b * 1e9)
+    else:
+        ev = lambda c: D.symbol_snr(P.run(bas(vt) @ c, noise=False), at, b * 1e9, s)
     return args, (ev(c0), ev(ci), ev(cd))
 
 

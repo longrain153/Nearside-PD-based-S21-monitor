@@ -251,3 +251,14 @@ def rising(a, fr=80e9, n=4, fmax=None):
     Capped at fmax (default 1.5*fr) so it stays finite for the out-of-band products."""
     fmax = 1.5 * fr if fmax is None else fmax
     return lambda f: 1 + a * (np.minimum(np.abs(f), fmax) / fr) ** n
+
+
+def rx_eq_snr(y, ref, a, baud, n_taps=51):
+    """Receiver with a converged adaptive linear equalizer: fit an n_taps fractionally spaced
+    FIR (data-aided LS, like a converged LMS FFE) from y to the ideal waveform ref, then
+    matched filter + symbol sampling. Residual LINEAR distortion is removed; only nonlinear
+    distortion and noise remain, as in a real ROSNR measurement."""
+    h = n_taps // 2
+    Y = np.stack([np.roll(y, k) for k in range(-h, h + 1)], 1)
+    w, *_ = np.linalg.lstsq(Y, ref, rcond=None)
+    return symbol_snr(Y @ w, a, baud, None)

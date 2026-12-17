@@ -214,3 +214,41 @@ phi0=2.5 n=24 fref=85G rms=0.3
  155G   21  27.85  28.72  33.77 | 33.00/32.80/32.22  +0.58
 ```
 Fit needs ~0.1 rad of un-equalized S21 phase in the ILA feedback at 73.5 GHz and ~0.9 rad at 81.4 GHz. Baud trend matches; tap trend still does not (simulated ILA gets worse with taps).
+
+## With a receiver adaptive linear equalizer (ROSNR is measured after RX DSP): all four observations reproduced
+
+`RX_EQ=1 python fit_sweep.py 2.5 24 0.3`:
+```
+phi0=2.5 n=24 fref=85G rms=0.3  RX adaptive EQ: True
+ baud taps   none    ILA    DLA | ROSNR none/ILA/DLA  gap
+ 140G    7  27.93  31.85  32.00 | 32.54/31.92/31.90  +0.01
+ 145G    7  27.93  31.97  32.14 | 32.69/32.06/32.05  +0.02
+ 150G    7  27.92  32.29  32.73 | 32.84/32.18/32.15  +0.03
+ 155G    7  27.91  30.77  33.80 | 32.99/32.47/32.22  +0.25
+ 155G   11  27.91  31.17  33.81 | 32.99/32.43/32.22  +0.21
+ 155G   21  27.91  33.06  33.81 | 32.99/32.27/32.22  +0.05
+```
+`RX_EQ=1 python fit_sweep.py 4 24 0.3` (fitted to the measured 0.5 dB):
+```
+phi0=4.0 n=24 fref=85G rms=0.3  RX adaptive EQ: True
+ baud taps   none    ILA    DLA | ROSNR none/ILA/DLA  gap
+ 140G    7  27.93  31.89  32.06 | 32.54/31.91/31.90  +0.01
+ 145G    7  27.93  32.14  32.39 | 32.69/32.05/32.03  +0.02
+ 150G    7  27.92  31.88  33.44 | 32.84/32.22/32.10  +0.12
+ 155G    7  27.87  29.32  33.56 | 33.00/32.68/32.23  +0.45
+ 155G   11  27.87  30.34  33.61 | 33.00/32.53/32.23  +0.30
+ 155G   21  27.87  32.85  33.69 | 33.00/32.28/32.23  +0.05
+```
+Fix, ILA feedback equalized by S21^-1 (`RX_EQ=1 EQ_FB=1 python fit_sweep.py 4 24 0.3`):
+```
+phi0=4.0 n=24 fref=85G rms=0.3  RX adaptive EQ: True  ILA feedback S21-equalized: True
+ baud taps   none    ILA    DLA | ROSNR none/ILA/DLA  gap
+ 140G    7  27.93  31.91  32.06 | 32.54/31.91/31.90  +0.01
+ 145G    7  27.93  32.26  32.39 | 32.69/32.04/32.03  +0.01
+ 150G    7  27.92  33.33  33.44 | 32.84/32.11/32.10  +0.01
+ 155G    7  27.87  33.45  33.56 | 33.00/32.24/32.23  +0.01
+ 155G   11  27.87  33.51  33.61 | 33.00/32.24/32.23  +0.01
+ 155G   21  27.87  33.57  33.69 | 33.00/32.23/32.23  +0.01
+```
+
+Why the tap trend flipped: without the RX equalizer, the linear part of ILA's error (S21 compensated twice) dominated and grew with taps. The receiver removes it, leaving the nonlinear part: ILA's postdistorter sees y dispersed by the residual band-edge phase, so its nonlinear terms need long memory; more taps fix that. DLA's predistorter sees the clean pre-equalized signal and is already optimal at 7 taps.
